@@ -1,0 +1,12 @@
+[Unit]
+Description=Racecam Status LED Service
+After=network.target
+
+[Service]
+ExecStart=/home/streamboc/venv/bin/python3 /opt/racecam/status_led_service.py
+WorkingDirectory=/opt/racecam
+Restart=always
+User=streamboc
+
+[Install]
+WantedBy=multi-user.target

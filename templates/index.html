@@ -1,0 +1,215 @@
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phares Motors - Telemetry Control</title>
+    <style>
+        body { font-family: sans-serif; background-color: #222223; color: #f0f0f0; margin: 20px; }
+        .container { max-width: 1200px; margin: auto; }
+        .section { background-color: #53565a; padding: 20px; margin-bottom: 20px; border-radius: 8px; }
+        h1, h2, h3 { color: #da291c; }
+        h1 { border-bottom: 2px solid #da291c; padding-bottom: 10px; margin-bottom: 25px; }
+        input, button { padding: 10px; border-radius: 4px; border: 1px solid #53565a; background-color: #222223; color: #f0f0f0; }
+        button { cursor: pointer; background-color: #da291c; border-color: #da291c; font-weight: bold; }
+        button:hover { background-color: #b82317; border-color: #b82317; } /* Darker red for hover */
+        .flash { padding: 15px; background-color: #00aa44; color: white; margin-bottom: 15px; border-radius: 4px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #222223; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Phares Motors - Telemetry Control</h1>
+        
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <div class="flash">
+              {% for message in messages %}
+                <p>{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <div class="section">
+            <h2>Stream Control</h2>
+            <p>Service Status: <strong>{{ service_status }}</strong></p>
+            <a href="/service/start"><button>Start Stream</button></a>
+            <a href="/service/stop"><button>Stop Stream</button></a>
+            <a href="/service/restart"><button>Restart Stream</button></a>
+        </div>
+
+        <div class="section">
+            <h2>Camera LED Control (I2C)</h2>
+            <p>Attempt to control the camera's onboard LED via I2C.</p>
+            <a href="/camera_led/on"><button>Turn LED On</button></a>
+            <a href="/camera_led/off"><button>Turn LED Off</button></a>
+        </div>
+
+        <div class="section">
+            <h2>Stream Destination</h2>
+		    <form action="/save_config" method="post">
+                <div id="service-options">
+                    <div>
+                        <input type="radio" id="service_youtube" name="service" value="youtube" {% if stream_settings.service == 'youtube' %}checked{% endif %}>
+                        <label for="service_youtube">YouTube (rtmp://a.rtmp.youtube.com/live2)</label>
+                    </div>
+                    <div>
+                        <input type="radio" id="service_twitch" name="service" value="twitch" {% if stream_settings.service == 'twitch' %}checked{% endif %}>
+                        <label for="service_twitch">Twitch (rtmp://live.twitch.tv/app)</label>
+                    </div>
+                    <div>
+                        <input type="radio" id="service_facebook" name="service" value="facebook" {% if stream_settings.service == 'facebook' %}checked{% endif %}>
+                        <label for="service_facebook">Facebook (rtmps://live-api-s.facebook.com:443/rtmp)</label>
+                    </div>
+                    <div>
+                        <input type="radio" id="service_custom" name="service" value="custom" {% if stream_settings.service == 'custom' %}checked{% endif %}>
+                        <label for="service_custom">Custom RTMP/RTMPS URL</label>
+                    </div>
+                </div>
+
+                <div id="custom_url_div" style="margin-top: 15px; {% if stream_settings.service != 'custom' %}display: none;{% endif %}">
+                    <label for="custom_url">Custom Stream URL:</label><br>
+                    <input type="text" id="custom_url" name="custom_url" value="{{ stream_settings.custom_url or '' }}" size="60">
+                </div>
+
+                <div style="margin-top: 15px;">
+                    <label for="stream_key">Stream Key:</label><br>
+                    <input type="text" id="stream_key" name="stream_key" value="{{ stream_settings.stream_key or '' }}" size="60">
+                </div>
+
+                <br><button type="submit">Save Stream Settings</button>
+		    </form>
+            <script>
+                document.querySelectorAll('input[name="service"]').forEach(radio => {
+                    radio.addEventListener('change', (event) => {
+                        document.getElementById('custom_url_div').style.display = event.target.value === 'custom' ? 'block' : 'none';
+                    });
+                });
+            </script>
+        </div>
+		
+        <div class="section">
+            <h2>Asset Management</h2>
+            <form action="/upload_asset" method="post" enctype="multipart/form-data">
+                <label for="file">Upload Headshot/Logo:</label><br>
+                <input type="file" id="file" name="file"><br><br>
+                <button type="submit">Upload</button>
+            </form>
+        </div>
+		
+        <div class="section">
+            <h2>Wi-Fi Configuration</h2>
+            <p>Connect the device to a Wi-Fi network. This will allow it to access the internet for streaming.</p>
+            <form action="{{ url_for('connect_wifi') }}" method="post">
+                <div style="margin-top: 15px;">
+                    <label for="ssid">Network Name (SSID):</label><br>
+                    <input type="text" id="ssid" name="ssid" size="40" placeholder="Enter Wi-Fi network name">
+                </div>
+                <div style="margin-top: 15px;">
+                    <label for="wifi_password">Password:</label><br>
+                    <input type="password" id="wifi_password" name="password" size="40">
+                </div>
+                <br><button type="submit">Connect & Reboot</button>
+            </form>
+        </div>
+
+		<div class="section">
+            <h2>Mumble Audio Chat</h2>
+            <p>Configure the client to connect to your Mumble server for two-way audio.</p>
+            <form action="{{ url_for('save_mumble_settings') }}" method="post">
+                <div>
+                    <label for="mumble_enabled">Enable Mumble Client:</label>
+                    <input type="checkbox" id="mumble_enabled" name="mumble_enabled" {% if mumble_settings.enabled %}checked{% endif %}>
+                </div>
+                <div style="margin-top: 15px;">
+                    <label for="mumble_host">Server Host / IP:</label><br>
+                    <input type="text" id="mumble_host" name="mumble_host" value="{{ mumble_settings.host }}" size="40">
+                </div>
+                <div style="margin-top: 15px;">
+                    <label for="mumble_port">Server Port:</label><br>
+                    <input type="text" id="mumble_port" name="mumble_port" value="{{ mumble_settings.port }}" size="10">
+                </div>
+                <div style="margin-top: 15px;">
+                    <label for="mumble_user">Username:</label><br>
+                    <input type="text" id="mumble_user" name="mumble_user" value="{{ mumble_settings.user }}" size="30">
+                </div>
+                <div style="margin-top: 15px;">
+                    <label for="mumble_password">Server Password (if any):</label><br>
+                    <input type="password" id="mumble_password" name="mumble_password" value="{{ mumble_settings.password }}" size="30">
+                </div>
+                <br><button type="submit">Save Mumble Settings</button>
+            </form>
+        </div>
+
+        <div class="section">
+            <h2>Overlay Settings</h2>
+            <form action="{{ url_for('save_overlay_settings') }}" method="post">
+                
+                <!-- Gear Indicator Enable/Disable -->
+                <h3>Gear Indicator</h3>
+                <div style="margin-bottom: 20px;">
+                    <label>Master Switch:</label>
+                    <input type="radio" id="gear_indicator_enabled_true" name="gear_indicator_enabled" value="True" {% if gear_indicator_status %}checked{% endif %}>
+                    <label for="gear_indicator_enabled_true">Enabled</label>
+                    <input type="radio" id="gear_indicator_enabled_false" name="gear_indicator_enabled" value="False" {% if not gear_indicator_status %}checked{% endif %}>
+                    <label for="gear_indicator_enabled_false">Disabled</label>
+                </div>
+
+                <!-- Enabled Gears -->
+                <h4>Enabled Gears</h4>
+                <p>Select which gears to display when the indicator is enabled.</p>
+                <div style="display: flex; flex-wrap: wrap;">
+                {% for gear in all_gears %}
+                    <div style="margin-right: 15px;">
+                        <input type="checkbox" id="gear_{{ gear }}" name="{{ gear }}" value="True" {% if gear in enabled_gears %}checked{% endif %}>
+                        <label for="gear_{{ gear }}">{{ gear }}</label>
+                    </div>
+                {% endfor %}
+                </div>
+
+                <!-- Other Overlay Elements -->
+                <h3 style="margin-top: 30px;">Other Elements</h3>
+                <p>Select which other telemetry elements to display on the overlay.</p>
+                <div style="display: flex; flex-wrap: wrap;">
+                {% for element in overlay_elements %}
+                    <div style="margin-right: 15px;">
+                        <input type="checkbox" id="element_{{ element }}" name="{{ element }}" value="True" {% if overlay_elements_status[element] %}checked{% endif %}>
+                        <label for="element_{{ element }}">{{ element.replace('_', ' ').title() }}</label>
+                    </div>
+                {% endfor %}
+                </div>
+                <br><button type="submit">Save All Overlay Settings</button>
+            </form>
+        </div>
+
+        <div class="section">
+            <h2>Recorded Videos</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Filename</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in recordings %}
+                    <tr>
+                        <td>{{ rec }}</td>
+                        <td>
+                            <a href="/recordings/{{ rec }}"><button>Download</button></a>
+                            <a href="/delete_recording/{{ rec }}"><button>Delete</button></a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="2">No recordings found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

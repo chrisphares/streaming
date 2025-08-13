@@ -1,0 +1,11 @@
+[Unit]
+Description=Racecam Network Mode Manager
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/streamboc/venv/bin/python3 /opt/racecam/racecam_network_manager.py
+
+[Install]
+WantedBy=multi-user.target
